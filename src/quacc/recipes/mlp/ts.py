@@ -113,7 +113,8 @@ def interpolate_job(
             num_record_points=n_images, 
             **interpolate_params.get('init_params'),
         )
-        images, _ = mep.optimize_path(*interpolate_params.get('opt_params'))
+        mep.optimize_path(*interpolate_params.get('opt_params'))
+        images = mep.get_discrete_path(n_images)
     else:
         images = [reactant_atoms]
         images += [
@@ -241,17 +242,25 @@ def popcornn_job(
 ):
     import torch
     from popcornn import Popcornn
-    
+
+    # Pin the global default dtype (2026-08-31): rapidfire workers reuse one Python process across
+    # jobs, and e.g. MACECalculator sets torch.set_default_dtype(float64) without restoring it,
+    # which breaks Popcornn's (default) float32 tensors mid-integration.
+    torch.set_default_dtype(getattr(torch, init_params.get("dtype", "float32")))
+
     mep = Popcornn(images=images, **init_params)
-    final_trajectory, ts_atoms = mep.optimize_path(*opt_params)
-    final_trajectory_results = [atoms.calc.results for atoms in final_trajectory]
+    converged = mep.optimize_path(*opt_params)
+    final_trajectory = mep.get_discrete_path()
+    ts_atoms = mep.get_ts()
+    # final_trajectory_results = [atoms.calc.results for atoms in final_trajectory]
     ts_atoms_results = ts_atoms.calc.results
     output = {
         "initial_trajectory": images,
         "final_trajectory": final_trajectory,
-        "final_trajectory_results": final_trajectory_results,
+        # "final_trajectory_results": final_trajectory_results,
         "atoms": ts_atoms,
         "results": ts_atoms_results,
+        "converged": converged,
         "parameters": {'init_params': init_params, 'opt_params': opt_params},
     }
 
