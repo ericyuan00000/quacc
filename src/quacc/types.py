@@ -746,3 +746,20 @@ if TYPE_CHECKING:
 
     class QchemQuasiIRCSchema(OptSchema):
         initial_irc: OptSchema
+
+    # ----------- Recipe (MLIP interpolation) type hints -----------
+
+    class InterpolateSchema(TypedDict):
+        """Schema for [quacc.recipes.mlip.interpolate.interpolate_job][]"""
+
+        initial_images: list[Atoms]
+        method: Literal["geodesic", "linear", "idpp"]
+        parameters_interpolate: dict[str, Any]
+
+    class FindHighestSchema(TypedDict):
+        """Schema for [quacc.recipes.mlip.interpolate.find_highest_job][]"""
+
+        atoms: Atoms
+        results: Results
+        trajectory: list[Atoms]
+        trajectory_results: list[Results]
