@@ -461,7 +461,13 @@ def _get_hessian_function(
                 **calc_kwargs | {"task_name": task_name}
             )
         try:
-            hessian = hessian_calc.get_property("hessian", atoms.copy())
+            # The NewtonNet and Transition1x fine-tuned calculators compute
+            # the Hessian on demand through `get_hessian`, without turning it
+            # on for every force call.
+            if callable(getattr(hessian_calc, "get_hessian", None)):
+                hessian = hessian_calc.get_hessian(atoms.copy())  # type: ignore[attr-defined]
+            else:
+                hessian = hessian_calc.get_property("hessian", atoms.copy())
         except PropertyNotImplementedError as err:
             msg = (
                 f"The {library} calculator cannot compute a Hessian, which "

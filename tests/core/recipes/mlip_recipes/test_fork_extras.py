@@ -411,3 +411,38 @@ def test_interpolate_then_find_highest_tensornet(tmp_path, monkeypatch, endpoint
     assert np.shape(output["results"]["forces"]) == (7, 3)
     assert output["atoms"].info == {"charge": -1, "spin": 2}
     assert all(image.calc is None for image in path)
+
+
+class _OnDemandHessianCalculator(Calculator):
+    """Mimics the NewtonNet and Transition1x calculators' `get_hessian`."""
+
+    implemented_properties = ["energy", "forces"]  # noqa: RUF012
+
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+        self.hessian_calls = 0
+
+    def calculate(self, atoms=None, properties=None, system_changes=all_changes):
+        super().calculate(atoms, properties, system_changes)
+        self.results = {"energy": 0.0, "forces": np.zeros((len(self.atoms), 3))}
+
+    def get_hessian(self, atoms):
+        self.hessian_calls += 1
+        n = 3 * len(atoms)
+        return np.arange(n * n, dtype=np.float32).reshape(len(atoms), 3, len(atoms), 3)
+
+
+def test_hessian_function_prefers_get_hessian():
+    from quacc.recipes.mlip.ts import _get_hessian_function
+
+    calc = _OnDemandHessianCalculator()
+    atoms = Atoms("H2", positions=[[0, 0, 0], [0, 0, 0.74]])
+
+    hessian = _get_hessian_function("newtonnet", calc)(atoms)
+
+    assert calc.hessian_calls == 1
+    assert hessian.shape == (6, 6)
+    assert hessian.dtype == np.float64
+    assert hessian == pytest.approx(hessian.T)
+    raw = np.arange(36, dtype=np.float64).reshape(6, 6)
+    assert hessian == pytest.approx(0.5 * (raw + raw.T))
