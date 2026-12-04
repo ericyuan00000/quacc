@@ -482,7 +482,10 @@ def geodesic_interpolate_wrapper(
         smoother.sweep(tol=tol, max_iter=maxiter, micro_iter=microiter)
     else:
         smoother.smooth(tol=tol, max_iter=maxiter)
-    return [Atoms(symbols=symbols, positions=geom) for geom in smoother.path]
+    return [
+        Atoms(symbols=symbols, positions=geom, info=dict(reactant.info))
+        for geom in smoother.path
+    ]
 
 def de_gsm_wrapper(
         atoms_reactant: Atoms,
@@ -641,11 +644,11 @@ def de_gsm_wrapper(
     frames = []
     for geom in gsm.geometries:
         atoms = Atoms(symbols=[x[0] for x in geom], positions=[x[1:4] for x in geom])
+        atoms.info = {"charge": charge, "spin": multiplicity}
         atoms.calc = calculator
         atoms.calc = SinglePointCalculator(
             atoms, energy=atoms.get_potential_energy(), forces=atoms.get_forces()
         )
-        atoms.info = {"charge": charge, "spin": multiplicity}
         frames.append(atoms)
     ts_atoms = frames[gsm.TSnode]
 
