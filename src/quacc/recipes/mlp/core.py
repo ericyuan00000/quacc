@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from quacc import job
-from quacc.recipes.mlp._base import pick_calculator
+from quacc.recipes.mlp._base import make_hessian_function, pick_calculator
 from quacc.runners.ase import Runner
 from quacc.schemas.ase import Summarize
 from quacc.utils.dicts import recursive_dict_merge
@@ -104,15 +104,10 @@ def relax_job(
         opt_flags["optimizer"] = Sella
         custom_hessian = opt_flags["optimizer_kwargs"].pop("custom_hessian", False)
         if custom_hessian:
-            def get_hessian(atoms):
-                if "hessian" in atoms.calc.results:
-                    hessian = atoms.calc.results["hessian"]
-                else:
-                    hessian = atoms.calc.get_hessian(atoms)
-                hessian = hessian.reshape(len(atoms) * 3, len(atoms) * 3)
-                return hessian
-            opt_flags["optimizer_kwargs"]["hessian_function"] = get_hessian
-            # calc_kwargs["properties"] = ('energy', 'forces', 'hessian')
+            opt_flags["optimizer_kwargs"]["hessian_function"] = make_hessian_function(
+                method, calc_kwargs
+            )
+            # calc_kwargs["properties"] = ('energy', 'forces', 'hessian')  # on-demand via calc.get_hessian; do NOT compute Hessian every force eval
             # calc_kwargs["calculate_hessian"] = True
     else:
         import ase.optimize

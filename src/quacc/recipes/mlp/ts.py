@@ -29,7 +29,7 @@ import rmsd
 
 from quacc import job
 from quacc.atoms.core import perturb
-from quacc.recipes.mlp._base import pick_calculator
+from quacc.recipes.mlp._base import make_hessian_function, pick_calculator
 from quacc.runners.ase import Runner
 from quacc.schemas.ase import Summarize
 from quacc.schemas.atoms import metadata_to_atoms
@@ -343,15 +343,10 @@ def irc_job(
         opt_flags["optimizer"] = IRC
         custom_hessian = opt_flags["optimizer_kwargs"].pop("custom_hessian", False)
         if custom_hessian:
-            def get_hessian(atoms):
-                if "hessian" in atoms.calc.results:
-                    hessian = atoms.calc.results["hessian"]
-                else:
-                    hessian = atoms.calc.get_hessian(atoms)
-                hessian = hessian.reshape(len(atoms) * 3, len(atoms) * 3)
-                return hessian
-            opt_flags["optimizer_kwargs"]["hessian_function"] = get_hessian
-            calc_kwargs["properties"] = ('energy', 'forces', 'hessian')
+            opt_flags["optimizer_kwargs"]["hessian_function"] = make_hessian_function(
+                method, calc_kwargs
+            )
+            # calc_kwargs["properties"] = ('energy', 'forces', 'hessian')  # on-demand via calc.get_hessian; do NOT compute Hessian every force eval
             # calc_kwargs["calculate_hessian"] = True
 
     calc = pick_calculator(method, **calc_kwargs)
@@ -377,13 +372,7 @@ def quasi_irc_job(
     opt_flags = recursive_dict_merge(opt_defaults, opt_params)
     scale = perturb_magnitude if direction == "forward" else perturb_magnitude * -1
 
-    def get_hessian(atoms):
-        if "hessian" in atoms.calc.results:
-            hessian = atoms.calc.results["hessian"]
-        else:
-            hessian = atoms.calc.get_hessian(atoms)
-        hessian = hessian.reshape(len(atoms) * 3, len(atoms) * 3)
-        return hessian
+    get_hessian = make_hessian_function(method, calc_kwargs)
     
     if opt_flags["optimizer"] == "Sella":
         from sella import Sella
@@ -391,7 +380,7 @@ def quasi_irc_job(
         custom_hessian = opt_flags["optimizer_kwargs"].pop("custom_hessian", False)
         if custom_hessian:
             opt_flags["optimizer_kwargs"]["hessian_function"] = get_hessian
-            # calc_kwargs["properties"] = ('energy', 'forces', 'hessian')
+            # calc_kwargs["properties"] = ('energy', 'forces', 'hessian')  # on-demand via calc.get_hessian; do NOT compute Hessian every force eval
             # calc_kwargs["calculate_hessian"] = True
     else:
         import ase.optimize

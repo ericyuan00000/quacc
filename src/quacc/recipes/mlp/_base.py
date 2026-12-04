@@ -191,3 +191,45 @@ def pick_calculator(
     calc.parameters["version"] = __version__
 
     return calc
+
+
+def make_hessian_function(method, calc_kwargs):
+    """
+    Build a Sella-compatible ``hessian_function(atoms) -> (3N, 3N)`` cartesian
+    Hessian for ``method``.
+
+    - ``"fairchem"``: lazily builds a SECOND, hessian-enabled predict unit
+      (``InferenceSettings(predict_untrained_hessian={task})``) so the main
+      calculator keeps cheap energy/forces steps; the hessian unit is queried
+      only when Sella diagonalizes. ``hessian_vmap=False`` selects the
+      memory-safe row loop (honored since fairchem PR #2094).
+    - everything else (e.g. NewtonNet): defers to ``atoms.calc.get_hessian``.
+    """
+    import numpy as np
+
+    if method.lower() == "fairchem":
+        cache = {}
+
+        def get_hessian(atoms):
+            if "calc" not in cache:
+                from fairchem.core import FAIRChemCalculator, pretrained_mlip
+                from fairchem.core.units.mlip_unit import InferenceSettings
+
+                task = calc_kwargs.get("task_name", "omol")
+                unit = pretrained_mlip.get_predict_unit(
+                    calc_kwargs["model_name"],
+                    inference_settings=InferenceSettings(
+                        predict_untrained_hessian={task}, hessian_vmap=False
+                    ),
+                )
+                cache["calc"] = FAIRChemCalculator(unit, task_name=task)
+            hessian = np.asarray(cache["calc"].get_property("hessian", atoms))
+            return hessian.reshape(len(atoms) * 3, len(atoms) * 3)
+
+    else:
+
+        def get_hessian(atoms):
+            hessian = atoms.calc.get_hessian(atoms)
+            return hessian.reshape(len(atoms) * 3, len(atoms) * 3)
+
+    return get_hessian
