@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+from copy import deepcopy
 from importlib.util import find_spec
 from typing import TYPE_CHECKING
 
@@ -74,6 +75,7 @@ def geodesic_interpolate_wrapper(
     -------
     list[Atoms]
         A list of ASE Atoms objects representing the smoothed path between the reactant and product geometries.
+        Every image carries a copy of the reactant's `info` (e.g. charge and spin).
     """
     from geodesic_interpolate.geodesic import Geodesic
     from geodesic_interpolate.interpolation import redistribute
@@ -109,7 +111,10 @@ def geodesic_interpolate_wrapper(
         )
     else:
         geodesic_smoother.smooth(tol=smoother_tol, max_iter=max_iterations)
+
+    # MLIPs such as UMA's omol task read the charge and spin from `atoms.info`,
+    # so every image inherits the reactant's.
     return [
-        Atoms(symbols=chemical_symbols, positions=geom)
+        Atoms(symbols=chemical_symbols, positions=geom, info=deepcopy(reactant.info))
         for geom in geodesic_smoother.path
     ]
