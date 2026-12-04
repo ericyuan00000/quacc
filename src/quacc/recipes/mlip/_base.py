@@ -56,7 +56,8 @@ def freezeargs(func: Callable) -> Callable:
 @freezeargs
 @lru_cache
 def pick_calculator(
-    library: Literal["fairchem", "matcalc", "rootstock"], **calc_kwargs: Any
+    library: Literal["fairchem", "matcalc", "rootstock", "newtonnet"],
+    **calc_kwargs: Any,
 ) -> BaseCalculator:
     """
     Instantiate an ASE calculator from one of the supported MLIP libraries.
@@ -79,10 +80,15 @@ def pick_calculator(
         - `fairchem` passes `**calc_kwargs` to `FAIRChemCalculator.from_model_checkpoint()`
         - `matcalc` passes `**calc_kwargs` to `matcalc.load_fp()`
         - `rootstock` passes `**calc_kwargs` to `rootstock.RootstockCalculator()`
+        - `newtonnet` passes `**calc_kwargs` to
+          `newtonnet.utils.ase_interface.MLAseCalculator()` (NewtonNet 2.x)
     **calc_kwargs
         Keyword arguments forwarded to the loader function listed above for
         the given `library`. Every argument must be passed by keyword, even
-        ones that are positional in the underlying function. Per library:
+        ones that are positional in the underlying function. Because the
+        calculator is cached, every value must be hashable: pass sequences as
+        tuples, not lists (dictionaries are frozen automatically). Per
+        library:
 
         - `fairchem`:
             - `name_or_path` (required): a model name from
@@ -104,6 +110,12 @@ def pick_calculator(
             - `checkpoint` (required): the checkpoint identifier, e.g.
               `checkpoint="mace-mp-0-medium"`. The corresponding environment
               must be pre-built via `rootstock install`.
+        - `newtonnet`:
+            - `model_path` (required): path to a trained NewtonNet model,
+              e.g. `model_path="training_1/models/best_model.pt"`.
+            - Optional: `properties` (as a tuple, e.g.
+              `("energy", "forces")`), `device`, and the other
+              `MLAseCalculator` arguments.
 
     Returns
     -------
@@ -121,7 +133,9 @@ def pick_calculator(
         cuda_is_available = False
 
     settings = get_settings()
-    library = cast("Literal['fairchem', 'matcalc', 'rootstock']", library.lower())
+    library = cast(
+        "Literal['fairchem', 'matcalc', 'rootstock', 'newtonnet']", library.lower()
+    )
 
     # Skip CUDA warning for rayserve batching mode (inference happens on remote GPU)
     use_ray_serve = library == "fairchem" and settings.FAIRCHEM_RAY_SERVE_BATCHING
@@ -216,6 +230,12 @@ def pick_calculator(
         else:
             # Use local inference
             calc = FAIRChemCalculator.from_model_checkpoint(**calc_kwargs)
+
+    elif library == "newtonnet":
+        from newtonnet import __version__  # type: ignore[no-redef]
+        from newtonnet.utils.ase_interface import MLAseCalculator
+
+        calc = MLAseCalculator(**calc_kwargs)
 
     else:
         raise ValueError(f"Unrecognized MLIP library {library}.")
