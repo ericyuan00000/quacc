@@ -69,6 +69,12 @@ To use these potentials, you will need to install the corresponding packages:
 pip install quacc[mlip]
 ```
 
+The transition-state and IRC jobs in [quacc.recipes.mlip.ts][] (`ts_job` and `irc_job`) also need [Sella](https://github.com/zadorlab/sella):
+
+```bash
+pip install quacc[mlip,sella]
+```
+
 The growing string method recipe, [quacc.recipes.mlip.gsm.gsm_job][], additionally requires [pyGSM](https://github.com/ZimmermanGroup/pyGSM). pyGSM is not on PyPI (the `pygsm` package on PyPI is unrelated), and its package metadata requires `xtb`, which quacc does not use and which often fails to build. Install pyGSM from GitHub without its dependencies, and then install the ones it imports:
 
 ```bash
