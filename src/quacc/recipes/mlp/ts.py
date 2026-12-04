@@ -318,7 +318,7 @@ def gsm_job(
     
     calc = pick_calculator(method, **calc_kwargs)
     
-    images, ts_atoms = de_gsm_wrapper(
+    images, ts_atoms, gsm_status = de_gsm_wrapper(
         atoms_reactant=reactant_atoms, 
         atoms_product=product_atoms, 
         calculator=calc, 
@@ -333,6 +333,7 @@ def gsm_job(
         "results": ts_atoms.calc.results,
         "final_trajectory": images,
         "final_trajectory_results": [atoms.calc.results for atoms in images],
+        **gsm_status,
     } | gsm_params
 
 
@@ -652,4 +653,13 @@ def de_gsm_wrapper(
     os.system(f"rm scratch/growth_iters_{gsm.ID:03d}_*.xyz")
     os.system(f"rm scratch/opt_iters_{gsm.ID:03d}_*.xyz")
 
-    return frames, ts_atoms
+    # Convergence status: isConverged is re-evaluated every GSM cycle and the
+    # loop exits on it (pyGSM main_gsm.py). end_early=True means the run was
+    # aborted (intermediate detected, or an exception) and can coexist with
+    # isConverged=True, so success == converged and not end_early.
+    gsm_status = {
+        "converged": bool(gsm.isConverged),
+        "end_early": bool(gsm.end_early),
+    }
+
+    return frames, ts_atoms, gsm_status
