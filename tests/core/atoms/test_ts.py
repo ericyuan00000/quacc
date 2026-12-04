@@ -81,3 +81,21 @@ def test_geodesic_interpolate_wrapper_large_system(setup_test_environment):
     # Test with large system to trigger sweeping updates
     smoother_path = geodesic_interpolate_wrapper(molecule("C60"), molecule("C60"))
     assert len(smoother_path) == 10
+
+
+@pytest.mark.skipif(
+    not has_geodesic_interpolate,
+    reason="geodesic_interpolate function is not available",
+)
+def test_geodesic_interpolate_wrapper_keeps_reactant_info(setup_test_environment):
+    reactant, product = setup_test_environment
+    reactant.info = {"charge": -1, "spin": 2, "tags": ["reactant"]}
+
+    smoother_path = geodesic_interpolate_wrapper(reactant, product, n_images=5)
+
+    assert len(smoother_path) == 5
+    for image in smoother_path:
+        assert image.info == {"charge": -1, "spin": 2, "tags": ["reactant"]}
+    smoother_path[1].info["tags"].append("edited")
+    assert smoother_path[2].info["tags"] == ["reactant"]
+    assert reactant.info == {"charge": -1, "spin": 2, "tags": ["reactant"]}
