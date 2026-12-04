@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 ### Added
 
 - Added `quacc.recipes.mlip.neb.neb_job`, a climbing-image nudged elastic band (NEB) recipe for the `fairchem`, `matcalc`, and `rootstock` MLIPs. It relaxes the reactant and product with `quacc.recipes.mlip.core.relax_job`, interpolates the band between them (`"linear"` or `"idpp"`), optimizes it with FIRE while all images share one calculator, and returns a `NebSchema` whose `neb_results["ts_atoms"]` is the highest-energy image of the final band
+- Added `quacc.recipes.popcornn.core.popcornn_job`, which finds a reaction path and its transition state with [Popcornn](https://khegazy.github.io/popcornn/) ([arXiv:2611.22272](https://arxiv.org/abs/2611.22272)). It requires `quacc[popcornn]`
 
 ### Changed
 
