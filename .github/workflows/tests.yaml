@@ -523,6 +523,8 @@ jobs:
       - tests-fairchem
       - tests-atomate2
       - tests-torchsim
+    # Codecov needs CODECOV_TOKEN, which only the upstream repository has
+    if: github.repository == 'Quantum-Accelerators/quacc'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
