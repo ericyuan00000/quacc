@@ -742,7 +742,111 @@ if TYPE_CHECKING:
         neb_results: NebResultSchema
         ts_results: OptSchema
 
+    # ----------- Recipe (MLIP) type hints -----------
+
+    class GsmParams(TypedDict, total=False):
+        """
+        Type hint for `gsm_params` in [quacc.recipes.mlip.gsm.gsm_job][].
+        """
+
+        num_nodes: int
+        optimizer_method: Literal["eigenvector_follow", "lbfgs"]
+        coordinate_type: Literal["TRIC", "DLC", "HDLC"]
+        line_search: Literal["NoLineSearch", "backtrack"]
+        only_climb: bool
+        step_size_cap: float
+        add_node_tol: float
+        conv_tol: float
+        conv_Ediff: float
+        conv_gmax: float
+        max_gsm_iterations: int
+        max_opt_steps: int
+
+    class GsmSchema(RunSchema):
+        """Schema for [quacc.recipes.mlip.gsm.gsm_job][]"""
+
+        parameters_gsm: GsmParams
+        converged: bool
+        end_early: bool
+        ts_search_active: bool
+        trajectory: list[Atoms]
+        trajectory_results: list[Results]
+
     # ----------- Recipe (Q-Chem) type hints -----------
 
     class QchemQuasiIRCSchema(OptSchema):
         initial_irc: OptSchema
+
+    # ----------- Recipe (Popcornn) type hints -----------
+
+    class PopcornnKwargs(TypedDict, total=False):
+        """
+        Type hint for `popcornn_kwargs` in [quacc.recipes.popcornn.core.popcornn_job][].
+        """
+
+        path_params: dict[str, Any]
+        unwrap_positions: bool
+        track_loss: bool
+        track_ts: bool
+        num_record_points: int
+        device: str | None  # e.g. "cpu" or "cuda:1"; None uses CUDA if available
+        dtype: Literal["float32", "float64"]
+        seed: int | None
+        log_path: str | Path | None
+        log_file: str | Path | None
+        quiet: bool
+
+    class PopcornnStage(TypedDict, total=False):
+        """
+        Type hint for each entry of `stages` in [quacc.recipes.popcornn.core.popcornn_job][].
+        """
+
+        potential_params: dict[str, Any]
+        integrator_params: dict[str, Any]
+        optimizer_params: dict[str, Any]
+        num_optimizer_iterations: int
+        track_ts: bool
+        ts_search_rtol: float
+        ts_search_atol: float
+
+    class PopcornnSchema(RunSchema):
+        """Schema for [quacc.recipes.popcornn.core.popcornn_job][]"""
+
+        parameters_popcornn: PopcornnKwargs
+        stages: list[PopcornnStage]
+        converged: bool  # the last stage's flag
+        stages_converged: list[bool]
+        initial_images: list[Atoms]
+        trajectory: list[Atoms]
+        trajectory_results: list[Results]
+
+    # ----------- Recipe (MLIP interpolation) type hints -----------
+
+    class InterpolateSchema(TypedDict):
+        """Schema for [quacc.recipes.mlip.interpolate.interpolate_job][]"""
+
+        initial_images: list[Atoms]
+        method: Literal["geodesic", "linear", "idpp"]
+        parameters_interpolate: dict[str, Any]
+
+    class FindHighestSchema(TypedDict):
+        """Schema for [quacc.recipes.mlip.interpolate.find_highest_job][]"""
+
+        atoms: Atoms
+        results: Results
+        trajectory: list[Atoms]
+        trajectory_results: list[Results]
+
+    # ----------- Recipe (MLIP transition states) type hints -----------
+
+    class QuasiIRCPerturbation(TypedDict):
+        """Displacement of the transition state in a quasi-IRC."""
+
+        direction: Literal["forward", "reverse"]
+        perturb_magnitude: float  # Å
+        mode: NDArray  # (N, 3), unit length, largest component positive
+
+    class MLIPQuasiIRCSchema(OptSchema):
+        """Type hint associated with [quacc.recipes.mlip.ts.quasi_irc_job][]"""
+
+        perturbation: QuasiIRCPerturbation

@@ -56,7 +56,17 @@ def freezeargs(func: Callable) -> Callable:
 @freezeargs
 @lru_cache
 def pick_calculator(
-    library: Literal["fairchem", "matcalc", "rootstock"], **calc_kwargs: Any
+    library: Literal[
+        "fairchem",
+        "matcalc",
+        "rootstock",
+        "newtonnet",
+        "torchani",
+        "leftnet",
+        "mace-off-finetuned",
+        "orb-v2-finetuned",
+    ],
+    **calc_kwargs: Any,
 ) -> BaseCalculator:
     """
     Instantiate an ASE calculator from one of the supported MLIP libraries.
@@ -79,10 +89,33 @@ def pick_calculator(
         - `fairchem` passes `**calc_kwargs` to `FAIRChemCalculator.from_model_checkpoint()`
         - `matcalc` passes `**calc_kwargs` to `matcalc.load_fp()`
         - `rootstock` passes `**calc_kwargs` to `rootstock.RootstockCalculator()`
+        - `newtonnet` passes `**calc_kwargs` to
+          `newtonnet.utils.ase_interface.MLAseCalculator()` (NewtonNet 2.x)
+        - `torchani` passes `**calc_kwargs` to
+          `torchani.calculator.ANICalculator()`
+        - `leftnet` passes `**calc_kwargs` to
+          `oa_reactdiff.trainer.calculator.LeftNetCalculator()`
+        - `mace-off-finetuned` passes `**calc_kwargs` to
+          `mace.calculators.mace_off_finetuned()`
+        - `orb-v2-finetuned` passes `weights_path` to
+          `orb_models.forcefield.pretrained.orb_v2_finetuned()` and the
+          remaining `**calc_kwargs` to
+          `orb_models.forcefield.calculator.ORBCalculator()`
+
+        The `torchani`, `leftnet`, `mace-off-finetuned`, and
+        `orb-v2-finetuned` libraries load the Transition1x fine-tuned models
+        of Zhao et al., Adv. Sci. 2025 (YARP x MLIP). Their loaders
+        (`ANICalculator`, `LeftNetCalculator`, `mace_off_finetuned`, and
+        `orb_v2_finetuned`) exist only in the locally patched forks of
+        TorchANI, OA-ReactDiff, MACE, and Orb that ship with that work, not
+        in the released packages.
     **calc_kwargs
         Keyword arguments forwarded to the loader function listed above for
         the given `library`. Every argument must be passed by keyword, even
-        ones that are positional in the underlying function. Per library:
+        ones that are positional in the underlying function. Because the
+        calculator is cached, every value must be hashable: pass sequences as
+        tuples, not lists (dictionaries are frozen automatically). Per
+        library:
 
         - `fairchem`:
             - `name_or_path` (required): a model name from
@@ -104,6 +137,19 @@ def pick_calculator(
             - `checkpoint` (required): the checkpoint identifier, e.g.
               `checkpoint="mace-mp-0-medium"`. The corresponding environment
               must be pre-built via `rootstock install`.
+        - `newtonnet`:
+            - `model_path` (required): path to a trained NewtonNet model,
+              e.g. `model_path="training_1/models/best_model.pt"`.
+            - Optional: `properties` (as a tuple, e.g.
+              `("energy", "forces")`), `device`, and the other
+              `MLAseCalculator` arguments.
+        - `torchani`, `leftnet`, `mace-off-finetuned`:
+            - Forwarded unchanged to the patched loader, e.g. the path to
+              the fine-tuned weights and the `device`.
+        - `orb-v2-finetuned`:
+            - `weights_path`: path to the fine-tuned Orb v2 weights, passed
+              positionally to `orb_v2_finetuned()`.
+            - The remaining keywords (e.g. `device`) go to `ORBCalculator`.
 
     Returns
     -------
@@ -121,7 +167,10 @@ def pick_calculator(
         cuda_is_available = False
 
     settings = get_settings()
-    library = cast("Literal['fairchem', 'matcalc', 'rootstock']", library.lower())
+    library = cast(
+        "Literal['fairchem', 'matcalc', 'rootstock', 'newtonnet', 'torchani', 'leftnet', 'mace-off-finetuned', 'orb-v2-finetuned']",
+        library.lower(),
+    )
 
     # Skip CUDA warning for rayserve batching mode (inference happens on remote GPU)
     use_ray_serve = library == "fairchem" and settings.FAIRCHEM_RAY_SERVE_BATCHING
@@ -216,6 +265,39 @@ def pick_calculator(
         else:
             # Use local inference
             calc = FAIRChemCalculator.from_model_checkpoint(**calc_kwargs)
+
+    elif library == "newtonnet":
+        from newtonnet import __version__  # type: ignore[no-redef]
+        from newtonnet.utils.ase_interface import MLAseCalculator
+
+        calc = MLAseCalculator(**calc_kwargs)
+
+    elif library == "torchani":
+        from torchani import __version__  # type: ignore[no-redef]
+        from torchani.calculator import ANICalculator
+
+        calc = ANICalculator(**calc_kwargs)
+
+    elif library == "leftnet":
+        from oa_reactdiff import __version__  # type: ignore[no-redef]
+        from oa_reactdiff.trainer.calculator import LeftNetCalculator
+
+        calc = LeftNetCalculator(**calc_kwargs)
+
+    elif library == "mace-off-finetuned":
+        from mace import __version__  # type: ignore[no-redef]
+        from mace.calculators import mace_off_finetuned
+
+        calc = mace_off_finetuned(**calc_kwargs)
+
+    elif library == "orb-v2-finetuned":
+        from orb_models import __version__  # type: ignore[no-redef]
+        from orb_models.forcefield import pretrained
+        from orb_models.forcefield.calculator import ORBCalculator
+
+        weights_path = calc_kwargs.pop("weights_path", None)
+        model = pretrained.orb_v2_finetuned(weights_path)
+        calc = ORBCalculator(model, **calc_kwargs)
 
     else:
         raise ValueError(f"Unrecognized MLIP library {library}.")

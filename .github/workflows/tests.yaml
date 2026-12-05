@@ -373,7 +373,9 @@ jobs:
       - name: Install pip packages
         run: |
           pip install uv
-          uv pip install --system -r tests/requirements.txt -r tests/requirements-mlip.txt -r tests/requirements-phonons.txt "quacc[dev] @ ."
+          uv pip install --system -r tests/requirements.txt -r tests/requirements-mlip.txt -r tests/requirements-phonons.txt -r tests/requirements-pygsm.txt -r tests/requirements-sella.txt -r tests/requirements-geodesic.txt "quacc[dev] @ ."
+          # Head of ZimmermanGroup/pyGSM#72 (NumPy 2 support); repin to the merge commit once merged
+          uv pip install --system --no-deps "pyGSM @ git+https://github.com/SynLab-OCSA/pyGSM.git@1b5a9b452ef6699bd09645d69253b9fc3039e186"
 
       - name: Set coverage core
         run: |
@@ -412,7 +414,7 @@ jobs:
       - name: Install pip packages
         run: |
           pip install uv
-          uv pip install --system -r tests/requirements.txt -r tests/requirements-fairchem.txt -r tests/requirements-ray.txt "quacc[dev] @ ."
+          uv pip install --system -r tests/requirements.txt -r tests/requirements-fairchem.txt -r tests/requirements-ray.txt -r tests/requirements-popcornn.txt -r tests/requirements-sella.txt "quacc[dev] @ ."
 
       - name: Set coverage core
         run: |
@@ -430,7 +432,7 @@ jobs:
           fi
 
       - name: Run tests with pytest
-        run: pytest -k 'mlip or fairchem' --durations=10 --cov=quacc --cov-report=xml
+        run: pytest -k 'mlip or fairchem or popcornn' --durations=10 --cov=quacc --cov-report=xml
 
       - name: Upload code coverage report to Artifact
         uses: actions/upload-artifact@v7
@@ -521,6 +523,8 @@ jobs:
       - tests-fairchem
       - tests-atomate2
       - tests-torchsim
+    # Codecov needs CODECOV_TOKEN, which only the upstream repository has
+    if: github.repository == 'Quantum-Accelerators/quacc'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
